@@ -239,6 +239,12 @@ namespace RaActions
 			Parameters = parameters;
 		}
 
+		public RaAction<TParameters, TResult> WithParameters(TParameters parameters)
+		{
+			Parameters = parameters;
+			return this;
+		}
+
 		public bool Execute(RaActionsProcessor processor, out TResult result)
 		{
 			return Execute(processor, out result, out _);

@@ -93,10 +93,10 @@ public sealed class RaActionPool : IDisposable
 		}
 
 		var key = raAction.GetType();
-		raAction.IsPooled = true;
 
 		if (_typeToRegisteredBucketsMap.TryGetValue(key, out var actionsBucket))
 		{
+			raAction.IsPooled = true;
 			actionsBucket.FreeInstances.Push(raAction);
 		}
 		else
