@@ -17,7 +17,16 @@ namespace RaActions
 		public delegate void RaActionHandler(RaAction action);
 		public delegate void RaActionCancelHandler(RaAction action, object source);
 
-		public readonly ulong Id;
+		public ulong Id
+		{
+			get; private set;
+		}
+
+		public bool IsPooled
+		{
+			get; internal set;
+		}
+
 		private static ulong _counter = 0L;
 
 		public RaActionState State
@@ -51,17 +60,38 @@ namespace RaActions
 
 		internal bool MainMethodSuccessStatus;
 
-		private SuccessHandler _mainAction = null;
+		private SuccessHandler _mainMethod = null;
 		private RaActionHandler _preMethod = null;
 		private RaActionHandler _postMethod = null;
 		private RaActionCancelHandler _cancelMethod = null;
 
-		public RaAction(SuccessHandler executeMethod)
+		public RaAction()
 		{
 			Id = _counter++;
 			MainMethodSuccessStatus = false;
-			_mainAction = executeMethod;
 		}
+
+		internal void SetMainMethod(SuccessHandler executeMethod)
+		{
+			_mainMethod = executeMethod;
+		}
+
+		internal void Reset()
+		{
+			Id = _counter++;
+			IsPooled = false;
+			SetState(RaActionState.None);
+			chainedActions.Clear();
+			parent = null;
+			IsDirty = false;
+			CancelSource = null;
+			MainMethodSuccessStatus = false;
+			_preMethod = _postMethod = null;
+			_cancelMethod = null;
+			OnReset();
+		}
+
+		protected virtual void OnReset() { }
 
 		public bool Execute(RaActionsProcessor processor)
 		{
@@ -77,9 +107,9 @@ namespace RaActions
 		{
 			RaAction currentParent = Parent;
 
-			while(currentParent != null)
+			while (currentParent != null)
 			{
-				if(currentParent is T castedParent && (predicate == null || predicate(castedParent)))
+				if (currentParent is T castedParent && (predicate == null || predicate(castedParent)))
 				{
 					parent = castedParent;
 					return true;
@@ -99,7 +129,7 @@ namespace RaActions
 
 		public void SetPreExecuteMethod(RaActionHandler method)
 		{
-			if(!IsEditable)
+			if (!IsEditable)
 			{
 				throw new InvalidOperationException($"Can't {nameof(SetPreExecuteMethod)} on action where {nameof(IsEditable)} is False");
 			}
@@ -109,7 +139,7 @@ namespace RaActions
 
 		public void SetPostExecuteMethod(RaActionHandler method)
 		{
-			if(!IsEditable)
+			if (!IsEditable)
 			{
 				throw new InvalidOperationException($"Can't {nameof(SetPostExecuteMethod)} on action where {nameof(IsEditable)} is False");
 			}
@@ -118,7 +148,7 @@ namespace RaActions
 		}
 		public void SetCancelExecuteMethod(RaActionCancelHandler method)
 		{
-			if(!IsEditable)
+			if (!IsEditable)
 			{
 				throw new InvalidOperationException($"Can't {nameof(SetCancelExecuteMethod)} on action where {nameof(IsEditable)} is False");
 			}
@@ -133,7 +163,7 @@ namespace RaActions
 
 		internal virtual bool InvokeMainMethod()
 		{
-			return _mainAction.Invoke();
+			return _mainMethod.Invoke();
 		}
 
 		internal virtual void InvokePostMethod()
@@ -148,7 +178,7 @@ namespace RaActions
 
 		internal void SetState(RaActionState state)
 		{
-			if(State != state)
+			if (State != state)
 			{
 				State = state;
 			}
@@ -187,13 +217,21 @@ namespace RaActions
 			get; private set;
 		}
 
-		internal readonly MainHandler MainMethod;
+		private MainHandler _mainMethod;
 
-		public RaAction(MainHandler executeMethod, TParameters parameters)
-			: base(null)
+		protected override void OnReset()
 		{
-			MainMethod = executeMethod;
-			Parameters = parameters;
+			Result = default;
+		}
+
+		public RaAction() : base()
+		{
+
+		}
+
+		internal void SetMainMethod(MainHandler mainMethod)
+		{
+			_mainMethod = mainMethod;
 		}
 
 		public void SetParameters(TParameters parameters)
@@ -201,10 +239,17 @@ namespace RaActions
 			Parameters = parameters;
 		}
 
-
 		public bool Execute(RaActionsProcessor processor, out TResult result)
 		{
 			return Execute(processor, out result, out _);
+		}
+
+		public bool Execute(RaActionsProcessor processor, in TParameters parameters, out TResult result)
+		{
+			SetParameters(parameters);
+			bool ok = processor.InternalProcess(this);
+			result = Result;
+			return ok;
 		}
 
 		public bool Execute(RaActionsProcessor processor, out TResult result, out TParameters parameters)
@@ -217,7 +262,7 @@ namespace RaActions
 
 		internal override bool InvokeMainMethod()
 		{
-			Result = MainMethod.Invoke(Parameters);
+			Result = _mainMethod.Invoke(Parameters);
 			return Result != null && Result.Success;
 		}
 	}
