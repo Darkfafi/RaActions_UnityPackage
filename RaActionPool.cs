@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using RaActions;
 
 public sealed class RaActionPool : IDisposable
 {
 	private readonly Dictionary<Type, RaActionsBucket> _typeToRegisteredBucketsMap = new Dictionary<Type, RaActionsBucket>();
+
+	public int RegisteredActionCount => _typeToRegisteredBucketsMap.Count;
 
 	/// <summary>
 	/// Registers a Factory to the Action Pool for a specified Action Type
@@ -110,6 +111,33 @@ public sealed class RaActionPool : IDisposable
 		_typeToRegisteredBucketsMap.Clear();
 	}
 
+#if UNITY_EDITOR
+	public void EDITOR_GetDebugInfo(List<EditorPoolBucketDebugInfo> results)
+	{
+		if (results == null)
+		{
+			return;
+		}
+
+		results.Clear();
+		foreach (KeyValuePair<Type, RaActionsBucket> entry in _typeToRegisteredBucketsMap)
+		{
+			results.Add(new EditorPoolBucketDebugInfo(entry.Key, entry.Value.FreeInstances.Count));
+		}
+	}
+
+	public readonly struct EditorPoolBucketDebugInfo
+	{
+		public readonly Type ActionType;
+		public readonly int FreeInstances;
+
+		public EditorPoolBucketDebugInfo(Type actionType, int freeInstances)
+		{
+			ActionType = actionType;
+			FreeInstances = freeInstances;
+		}
+	}
+#endif
 
 	private sealed class RaActionsBucket
 	{
