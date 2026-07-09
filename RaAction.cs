@@ -248,6 +248,13 @@ namespace RaActions
 		public bool Execute(RaActionsProcessor processor, out TResult result)
 		{
 			return Execute(processor, out result, out _);
+		}		
+
+		public bool Execute(RaActionsProcessor processor, in TParameters parameters)
+		{
+			SetParameters(parameters);
+			bool ok = processor.InternalProcess(this);
+			return ok;
 		}
 
 		public bool Execute(RaActionsProcessor processor, in TParameters parameters, out TResult result)

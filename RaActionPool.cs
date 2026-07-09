@@ -8,15 +8,34 @@ public sealed class RaActionPool : IDisposable
 
 	public int RegisteredActionCount => _typeToRegisteredBucketsMap.Count;
 
+
+	/// <summary>
+	/// Unregisters a Factory from the Action Pool for a specified Action Type
+	/// </summary>
+	public bool Unregister<TAction>()
+		where TAction : RaAction, new()
+	{
+		Type key = typeof(TAction);
+
+		return _typeToRegisteredBucketsMap.Remove(key);
+	}
+
 	/// <summary>
 	/// Registers a Factory to the Action Pool for a specified Action Type
 	/// </summary>
-	public void Register<TAction>(RaAction.SuccessHandler handler)
+	public void Register<TAction>(RaAction.SuccessHandler handler, bool force = false)
 		where TAction : RaAction, new()
 	{
 		if (handler == null) throw new ArgumentNullException(nameof(handler));
 
-		_typeToRegisteredBucketsMap[typeof(TAction)] = new RaActionsBucket
+		Type key = typeof(TAction);
+
+		if (_typeToRegisteredBucketsMap.ContainsKey(key) && !force)
+		{
+			throw new InvalidOperationException($"Key {key} is already registered to the pool");
+		}
+
+		_typeToRegisteredBucketsMap[key] = new RaActionsBucket
 		{
 			CreateMethod = static () => new TAction(),
 			ApplyHandlerMethod = a => a.SetMainMethod(handler),
@@ -26,13 +45,20 @@ public sealed class RaActionPool : IDisposable
 	/// <summary>
 	/// Registers a Factory to the Action Pool for a specified Action Type
 	/// </summary>
-	public void Register<TAction, TParams, TResult>(RaAction<TParams, TResult>.MainHandler handler)
+	public void Register<TAction, TParams, TResult>(RaAction<TParams, TResult>.MainHandler handler, bool force = false)
 		where TAction : RaAction<TParams, TResult>, new()
 		where TResult : IRaActionResult
 	{
 		if (handler == null) throw new ArgumentNullException(nameof(handler));
 
-		_typeToRegisteredBucketsMap[typeof(TAction)] = new RaActionsBucket
+		Type key = typeof(TAction);
+
+		if (_typeToRegisteredBucketsMap.ContainsKey(key) && !force)
+		{
+			throw new InvalidOperationException($"Key {key} is already registered to the pool");
+		}
+
+		_typeToRegisteredBucketsMap[key] = new RaActionsBucket
 		{
 			CreateMethod = static () => new TAction(),
 			ApplyHandlerMethod = a => ((RaAction<TParams, TResult>)a).SetMainMethod(handler),
